@@ -1,7 +1,7 @@
 package scheduler;
 
-import model.*;
 import java.util.*;
+import model.*;
 
 public class Scheduler {
     private final ConstraintChecker constraintChecker;
@@ -162,19 +162,33 @@ public class Scheduler {
         }
     }
 
-    private TimeSlot parseTimeSlotString(String val, int expectedDuration) {
-        try {
-            // e.g., "Wed 13:00-16:00" or "Wed, 13:00-16:00" or "Friday 09:00-12:00"
-            String[] parts = val.replace(",", " ").trim().split("\\s+");
-            if (parts.length >= 2) {
-                DayOfWeekEnum day = DayOfWeekEnum.fromString(parts[0]);
-                String[] hours = parts[1].split("-");
-                int start = Integer.parseInt(hours[0].split(":")[0]);
-                int end = Integer.parseInt(hours[1].split(":")[0]);
-                int duration = end - start;
-                return new TimeSlot(day, start, duration > 0 ? duration : expectedDuration);
-            }
-        } catch (Exception ignored) {}
+private TimeSlot parseTimeSlotString(String val, int expectedDuration) {
+    if (val == null || val.isBlank()) {
         return null;
     }
+    try {
+        // e.g., "Wed 13:00-16:00" or "Wed, 13:00-16:00" or "Friday 09:00-12:00"
+        String[] parts = val.replace(",", " ").trim().split("\\s+");
+        if (parts.length >= 2) {
+            DayOfWeekEnum day = DayOfWeekEnum.fromString(parts[0]);
+            if (day == null) {
+                return null;
+            }
+            String[] hours = parts[1].split("-");
+            if (hours.length != 2) {
+                return null;
+            }
+            int start = Integer.parseInt(hours[0].split(":")[0]);
+            int end = Integer.parseInt(hours[1].split(":")[0]);
+            int duration = (end > start) ? (end - start) : expectedDuration;
+            if (duration <= 0) {
+                return null;
+            }
+            TimeSlot slot = new TimeSlot(day, start, duration);
+            return slot.isWithinWorkingHours() ? slot : null;
+        }
+    } catch (Exception ignored) {
+    }
+    return null;
+}
 }

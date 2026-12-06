@@ -1,0 +1,19 @@
+=== TIMETABLE GENERATION SUMMARY REPORT ===
+Total Scheduled Sessions: 6
+Total Unscheduled Sessions: 4
+Total Warnings Logged: 7
+
+--- UNSCHEDULED SESSIONS ---
+SENG101-T    | Problem: NO_ROOM      | Details: HC-05: no classroom with capacity >= 70
+SENG401-T    | Problem: CONSTRAINT   | Details: No available slot/room permutation found
+SENG101-L    | Problem: NO_ROOM      | Details: HC-05: no laboratory with capacity >= 70
+SENG201-L    | Problem: NO_ROOM      | Details: HC-05: no laboratory with capacity >= 55
+
+--- SOFT-CONSTRAINT WARNINGS ---
+[WARN] SC-02: SENG301-T placed at 13:00; Dr. Aksoy prefers morning hours.
+[WARN] SC-03: Year 3 will have a 3-hour idle gap on Wednesday.
+[WARN] SC-03: Year 2 will have a 3-hour idle gap on Monday.
+[WARN] SC-03: Year 2 will have a 3-hour idle gap on Monday.
+[WARN] SC-02: SENG305-T placed at 9:00; Dr. Sahin prefers afternoon hours.
+[WARN] SC-03: Year 3 will have a 3-hour idle gap on Monday.
+[WARN] SC-03: Year 2 will have a 3-hour idle gap on Monday.
