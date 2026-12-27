@@ -27,7 +27,7 @@ public class FileParser {
                 if (line.isEmpty() || line.startsWith("#")) continue;
 
                 // header check
-                if (lineNum == 1 && line.toLowerCase().contains("coursecode")) continue;
+                if (lineNum == 1 && line.toLowerCase(Locale.ROOT).contains("coursecode")) continue;
 
                 String[] parts = line.split(",");
                 if (parts.length < 8) {
@@ -74,7 +74,7 @@ public class FileParser {
                 lineNum++;
                 line = line.trim();
                 if (line.isEmpty() || line.startsWith("#")) continue;
-                if (lineNum == 1 && line.toLowerCase().contains("instructorid")) continue;
+                if (lineNum == 1 && line.toLowerCase(Locale.ROOT).contains("instructorid")) continue;
 
                 String[] parts = line.split(",");
                 if (parts.length < 2) {
@@ -125,7 +125,7 @@ public class FileParser {
                 lineNum++;
                 line = line.trim();
                 if (line.isEmpty() || line.startsWith("#")) continue;
-                if (lineNum == 1 && line.toLowerCase().contains("roomid")) continue;
+                if (lineNum == 1 && line.toLowerCase(Locale.ROOT).contains("roomid")) continue;
 
                 String[] parts = line.split(",");
                 if (parts.length < 4) {
@@ -163,7 +163,7 @@ public class FileParser {
                 lineNum++;
                 line = line.trim();
                 if (line.isEmpty() || line.startsWith("#")) continue;
-                if (lineNum == 1 && line.toLowerCase().contains("coursecode")) continue;
+                if (lineNum == 1 && line.toLowerCase(Locale.ROOT).contains("coursecode")) continue;
 
                 String[] parts = line.split(",");
                 if (parts.length < 4) {

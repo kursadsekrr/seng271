@@ -83,7 +83,8 @@ public class Scheduler {
             String specificRoomId = specificRooms.get(session.getSessionId());
 
             Room assignedRoom = null;
-            String lastFailureReason = "No matching room available";
+            String failureReason = "No matching room available";
+            boolean hadSuitableRoom = false; // a room with the right type and capacity
 
             for (Room r : rooms) {
                 if (specificRoomId != null && !r.getRoomId().equalsIgnoreCase(specificRoomId)) {
@@ -93,8 +94,11 @@ public class Scheduler {
                 if (hcViolation == null) {
                     assignedRoom = r;
                     break;
-                } else {
-                    lastFailureReason = hcViolation;
+                } else if (!hcViolation.startsWith("HC-05") && !hcViolation.startsWith("HC-06")) {
+                    hadSuitableRoom = true;
+                    failureReason = hcViolation;
+                } else if (!hadSuitableRoom && !failureReason.startsWith("HC-05")) {
+                    failureReason = hcViolation;
                 }
             }
 
@@ -103,9 +107,9 @@ public class Scheduler {
                 List<String> scWarns = constraintChecker.checkSoftConstraints(session, targetSlot, assignedRoom, timetable);
                 for (String w : scWarns) timetable.addWarning(w);
             } else {
-                UnscheduledReason.ProblemType prob = lastFailureReason.contains("HC-05") || lastFailureReason.contains("HC-06") ?
+                UnscheduledReason.ProblemType prob = failureReason.startsWith("HC-05") || failureReason.startsWith("HC-06") ?
                         UnscheduledReason.ProblemType.NO_ROOM : UnscheduledReason.ProblemType.CONSTRAINT;
-                timetable.addUnscheduledSession(session, prob, lastFailureReason);
+                timetable.addUnscheduledSession(session, prob, failureReason);
             }
         }
 
@@ -117,6 +121,7 @@ public class Scheduler {
             boolean placed = false;
             String bestFailureReason = "No available slot/room permutation found";
             boolean hadRoomCapacityDeficit = false;
+            boolean hadSuitableRoom = false;
 
             // Search days Mon-Fri, slots 09:00 - (17 - dur)
             outerLoop:
@@ -136,9 +141,10 @@ public class Scheduler {
 
                         if (room.getCapacity() < session.getStudentCount()) {
                             hadRoomCapacityDeficit = true;
-                            bestFailureReason = "HC-05: no " + room.getRoomType().getDisplayName().toLowerCase() + " with capacity >= " + session.getStudentCount();
+                            if (!hadSuitableRoom) bestFailureReason = "HC-05: no " + room.getRoomType().getDisplayName().toLowerCase(Locale.ROOT) + " with capacity >= " + session.getStudentCount();
                             continue;
                         }
+                        hadSuitableRoom = true;
 
                         String hcError = constraintChecker.validateHardConstraints(session, candidateSlot, room, timetable, null);
                         if (hcError == null) {
@@ -155,7 +161,7 @@ public class Scheduler {
             }
 
             if (!placed) {
-                UnscheduledReason.ProblemType prob = hadRoomCapacityDeficit ?
+                UnscheduledReason.ProblemType prob = hadRoomCapacityDeficit && !hadSuitableRoom ?
                         UnscheduledReason.ProblemType.NO_ROOM : UnscheduledReason.ProblemType.CONSTRAINT;
                 timetable.addUnscheduledSession(session, prob, bestFailureReason);
             }

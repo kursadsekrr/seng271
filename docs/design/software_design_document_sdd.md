@@ -1,442 +1,361 @@
-# Software Design Document (SDD)
+# Timetable Management System
 
----
-
-## Cover
+**Software Design Document (SDD)**
 
 | Field | Value |
-| :--- | :--- |
-| **Project** | Department Course Timetable Management System |
-| **Document** | Software Design Document (SDD) |
-| **Version** | v1.0 |
-| **Related SRS version** | v1.0 (Dated 24.10.2026) |
-| **Date** | 10.11.2026 |
-| **Team number** | Team 01 |
-| **Member 1** | Orhan Yalın Öztürk [GitHub: yalinozturk] |
-| **Member 2** | Kürşad Şeker [GitHub: kursadsekrr] |
-| **Repository** | https://github.com/cankaya-seng/seng271-timetable-management |
-
----
+|---|---|
+| Version | 2.0 |
+| Date | 27.12.2026 |
+| Replaces | Version 1.0, dated 10.11.2026 |
+| Related SRS | Version 2.0, dated 27.12.2026 |
+| Course | SENG 271, Fall 2026/2027 |
+| Team | Team 01 |
+| Members | Orhan Yalın Öztürk (yalinozturk), Kürşad Şeker (kursadsekrr) |
+| Repository | <https://github.com/kursadsekrr/seng271> |
 
 ## Revision History
 
-| Version | Date | Author(s) | Summary of changes |
-| :--- | :--- | :--- | :--- |
-| **v1.0** | 10.11.2026 | Orhan Yalın Öztürk, Kürşad Şeker | Initial baseline design document covering complete architectural breakdown, domain class specifications, constraint checker mappings, flowchart descriptions, and traceability tables based on SRS v1.0. |
-
----
+| Version | Date | Authors | Summary |
+|---|---|---|---|
+| 1.0 | 10.11.2026 | Orhan Yalın Öztürk, Kürşad Şeker | Initial design, based on SRS 1.0. |
+| 2.0 | 27.12.2026 | Orhan Yalın Öztürk, Kürşad Şeker | Updated to match the implemented classes, algorithm, and tests. Section 10 lists the changes. |
 
 ## 1. Introduction
-This Software Design Document (SDD) provides the comprehensive architectural, structural, and procedural design specification for the standalone Department Course Timetable Management System implemented in Java SE 17+. It formally realizes and maps every functional and non-functional requirement established in the Software Requirements Specification (SRS v1.0).
 
----
+This document describes the design of the Department Course Timetable Management System, a standalone Java SE 17 console application. It explains how the submitted code is organized, how the scheduling algorithm works, and where each requirement of SRS 2.0 is implemented.
+
+Requirement IDs (FR, NFR), constraint IDs (HC, SC), and deviation IDs (D-01 to D-07) are defined in the SRS.
 
 ## 2. System Overview
 
-The system follows a clean multi-tier modular architecture adhering strictly to Object-Oriented Design (OOD) and SOLID principles, completely decoupling the interactive console presentation, external I/O parsing, business core domain models, and the rule-based scheduling engine.
+The code is divided into packages by responsibility. All data is held in memory while the application runs.
 
-| Part | Classes | Responsibility |
-| :--- | :--- | :--- |
-| **User Interface (menu and screens)** | `ConsoleUIController`, `MenuNavigator`, `SchedulePrinter` | Presents the interactive CLI menu, captures user input selections, coordinates operational flows, prints formatted ASCII weekly calendar grids, and displays conflict/warning dialogs. |
-| **Input (reading and validating files)** | `DataLoader`, `CourseCSVParser`, `InstructorTextParser`, `RoomCSVParser`, `ConstraintTextParser`, `ValidationResult` | Reads heterogeneous external data sources (`courses.csv`, `instructors.txt`, `rooms.csv`, `constraints.txt`), performs syntactical and data-type validation, verifies referential keys, and instantiates domain models in memory. |
-| **Domain Model (courses, instructors, rooms, sessions, time slots)** | `Course`, `Session`, `TheorySession`, `LabSession`, `Instructor`, `Room`, `Classroom`, `Laboratory`, `TimeSlot`, `DayOfWeek`, `Constraint`, `PriorityType` | Encapsulates all primary real-world departmental entities, structural relationships, state invariants, capacities, and availability time matrices. |
-| **Scheduling (algorithm and constraint checks)** | `Scheduler`, `ConstraintChecker`, `HardConstraintEvaluator`, `SoftConstraintEvaluator`, `Timetable`, `Assignment` | Implements the deterministic rule-based two-phase heuristic algorithm, executes real-time validation for HC-01 through HC-09, evaluates SC-01 through SC-04, maintains active assignments, and safely isolates unscheduled sessions. |
-| **Output (timetables, reports, email draft)** | `ExportManager`, `ClassroomRequestGenerator`, `SummaryReportWriter` | Serializes scheduled data into tabular `.txt` and structured `.csv` files, builds diagnostic scheduling audit logs, and formats official classroom request letters for the Student Affairs Office. |
-
----
+| Part | Package | Classes | Responsibility |
+|---|---|---|---|
+| Entry point | (default) | `Main` | Creates `ConsoleUI` and starts the menu. |
+| User interface | `ui` | `ConsoleUI` | Shows the menu, reads user input, and calls the other parts. |
+| Input and output | `io` | `FileParser`, `Exporter` | Reads and validates the input files; draws the year grid and writes the timetable files. |
+| Domain model | `model` | `Course`, `Session`, `Instructor`, `Room`, `TimeSlot`, `Assignment`, `Timetable`, `SpecialConstraint`, `UnscheduledReason`; enums `SessionType`, `RoomType`, `DayOfWeekEnum` | Represents the department data and the current timetable. |
+| Scheduling | `scheduler` | `Scheduler`, `ConstraintChecker` | Places sessions and checks hard and soft constraints. |
+| Classroom request | `service` | `EmailDraftService` | Writes the request letter to the Student Affairs Office. |
 
 ## 3. UML Class Diagram
 
-### 3.1 Class Diagram Overview
-Below is the structural class model representing the complete object graph.
+The diagram is split into two parts so that it stays readable on A4. `Timetable` appears in both and connects them. Simple getters, constructors, and enums are omitted. The diagram source is Mermaid text in `docs/design/software_design_document_sdd.md`.
 
-```
-+----------------------------------------------------------------------------------------------------+
-|                                         ConsoleUIController                                        |
-+----------------------------------------------------------------------------------------------------+
-| - scheduler: Scheduler                                                                             |
-| - dataLoader: DataLoader                                                                           |
-| - exportManager: ExportManager                                                                     |
-+----------------------------------------------------------------------------------------------------+
-| + start(): void                                                                                    |
-| + handleMenuSelection(choice: int): void                                                           |
-| + renderYearTimetable(year: int): void                                                             |
-| + promptManualModification(): void                                                                 |
-| + promptClassroomRequest(): void                                                                   |
-+----------------------------------------------------------------------------------------------------+
-                                |
-                                v
-+----------------------------------------------------------------------------------------------------+
-|                                              Scheduler                                             |
-+----------------------------------------------------------------------------------------------------+
-| - timetable: Timetable                                                                             |
-| - constraintChecker: ConstraintChecker                                                             |
-| - requestGenerator: ClassroomRequestGenerator                                                      |
-| - courses: List<Course>                                                                            |
-| - instructors: Map<String, Instructor>                                                             |
-| - rooms: List<Room>                                                                                |
-| - specialConstraints: List<Constraint>                                                            |
-+----------------------------------------------------------------------------------------------------+
-| + loadData(dataDir: String): void                                                                  |
-| + generateTimetable(): ScheduleResult                                                              |
-| + manuallyReassign(sessionId: String, newSlot: TimeSlot, newRoom: Room): ValidationStatus          |
-| + getUnscheduledSessions(): List<Session>                                                          |
-| + generateClassroomRequest(courseCode: String): String                                             |
-+----------------------------------------------------------------------------------------------------+
-        |                                       |                                    |
-        | uses                                  | delegates                          | manages
-        v                                       v                                    v
-+-----------------------------+   +------------------------------------+   +-------------------------+
-|      ConstraintChecker      |   |             Timetable              |   |          Course         |
-+-----------------------------+   +------------------------------------+   +-------------------------+
-| - hardChecker: HCEvaluator  |   | - assignments: List<Assignment>    |   | - courseCode: String    |
-| - softChecker: SCEvaluator  |   | - unscheduledSessions: List<Sess.> |   | - courseTitle: String   |
-+-----------------------------+   | - grid: Map<TimeSlot, Assignment>  |   | - yearGroup: int        |
-| + validateHardConstraints(  |   +------------------------------------+   | - theoryHours: int      |
-|     session: Session,       |   | + addAssignment(a: Assign.): bool  |   | - labHours: int         |
-|     slot: TimeSlot,         |   | + removeAssignment(s: Sess.): bool |   | - studentCount: int     |
-|     room: Room): CheckResult|   | + getAssignmentsForYear(y: int): L |   | - instructor: Instructor|
-| + checkSoftConstraints(     |   | + getAssignmentsForRoom(r: Room): L|   +-------------------------+
-|     session: Session,       |   | + getAssignmentsForInst(i: Inst): L|   | + getSessions(): List   |
-|     slot: TimeSlot): List   |   | + getWeeklyGrid(year: int): String |   +-------------------------+
-+-----------------------------+   +------------------------------------+                |
-                                                    |                                   | creates
-                                                    v                                   v
-                                      +---------------------------+        +--------------------------+
-                                      |         Assignment        |        |          Session         |
-                                      +---------------------------+        +--------------------------+
-                                      | - session: Session        |<>----->| - sessionId: String      |
-                                      | - slot: TimeSlot          |        | - course: Course         |
-                                      | - room: Room              |        | - sessionType: String    |
-                                      +---------------------------+        | - durationHours: int     |
-                                      | + getSession(): Session   |        | - requiredRoomType: Type |
-                                      | + getSlot(): TimeSlot     |        +--------------------------+
-                                      | + getRoom(): Room         |                     ^
-                                      +---------------------------+                     |
-                                                    |                         +---------+---------+
-                                                    |                         |                   |
-                                                    v                         v                   v
-+-------------------------------+     +---------------------------+    +-------------+     +-------------+
-|          Instructor           |     |         TimeSlot          |    |TheorySession|     | LabSession  |
-+-------------------------------+     +---------------------------+    +-------------+     +-------------+
-| - instructorId: String        |     | - day: DayOfWeek          |    
-| - fullName: String            |     | - startHour: int          |    +-----------------------------+
-| - unavailableSlots: List<Slot>|     | - duration: int           |    |            Room             |
-| - preferredTimes: String      |     +---------------------------+    +-----------------------------+
-+-------------------------------+     | + overlapsWith(s: Slot): b|    | - roomId: String            |
-| + isAvailable(s: Slot): bool  |     | + getEndHour(): int       |    | - building: String          |
-| + hasPreferenceMatch(s): bool |     | + getDay(): DayOfWeek     |    | - capacity: int             |
-+-------------------------------+     +---------------------------+    | - roomType: RoomType        |
-                                                                       | - maintenanceSlots: List    |
-                                                                       +-----------------------------+
-                                                                       | + isAvailable(s): boolean   |
-                                                                       | + canAccommodate(s): boolean|
-                                                                       +-----------------------------+
+**Application classes**
+
+```mermaid
+classDiagram
+  direction LR
+  class ConsoleUI {
+    +start() void
+  }
+  class FileParser {
+    +parseCourses(File) List~Course~
+    +parseInstructors(File) List~Instructor~
+    +parseRooms(File) List~Room~
+    +parseConstraints(File, Set) List~SpecialConstraint~
+  }
+  class Scheduler {
+    +generateTimetable(...) void
+  }
+  class ConstraintChecker {
+    +validateHardConstraints(...) String
+    +checkSoftConstraints(...) List~String~
+  }
+  class Exporter {
+    +exportYearTimetable(...) void
+    +exportCompleteTimetable(...) void
+    +exportSummary(...) void
+  }
+  class EmailDraftService {
+    +generateClassroomRequestDraft(...) String
+    +saveDraftToFile(...) void
+  }
+  class Timetable {
+    +addAssignment(Assignment) void
+    +removeAssignment(String) Assignment
+  }
+  ConsoleUI --> FileParser
+  ConsoleUI --> Scheduler
+  ConsoleUI ..> Exporter
+  ConsoleUI --> EmailDraftService
+  ConsoleUI --> "1" Timetable
+  Scheduler --> "1" ConstraintChecker
+  Scheduler ..> Timetable
+  ConstraintChecker ..> Timetable
+  Exporter ..> Timetable
 ```
 
-Tool used: Draw.io / PlantUML. Source file: `docs/design/timetable_class_diagram.puml`
+**Domain model**
 
-- [x] Every main class is shown, named exactly as in the Java code.
-- [x] Important attributes have a type and visibility (e.g., `capacity: int`).
-- [x] Main methods have parameters and a return type (e.g., `+ isAvailable(slot: TimeSlot): boolean`).
-- [x] Relationships between classes are drawn with multiplicities.
-- [x] The class that runs the scheduling algorithm is identifiable (`Scheduler`).
-- [x] The diagram is readable when printed on one A4 page.
-
----
+```mermaid
+classDiagram
+  direction TB
+  class Timetable {
+    +addAssignment(Assignment) void
+    +removeAssignment(String) Assignment
+    +getAssignmentsForYear(int) List~Assignment~
+  }
+  class UnscheduledReason {
+    -ProblemType problemType
+    -String details
+  }
+  class Assignment
+  class Session {
+    -String sessionId
+    -SessionType sessionType
+    -int durationHours
+    -int studentCount
+    -int yearGroup
+  }
+  class TimeSlot {
+    -DayOfWeekEnum day
+    -int startHour
+    -int duration
+    +overlapsWith(TimeSlot) boolean
+  }
+  class Room {
+    -String roomId
+    -int capacity
+    -RoomType roomType
+    +isAvailableAt(TimeSlot) boolean
+  }
+  class Course {
+    -String courseCode
+    -int theoryHours
+    -int labHours
+    +createSessions(Instructor) List~Session~
+  }
+  class Instructor {
+    -String instructorId
+    -String fullName
+    +isAvailableAt(TimeSlot) boolean
+  }
+  class SpecialConstraint {
+    -String courseCode
+    -String constraintType
+    -String value
+    +isMandatory() boolean
+  }
+  Timetable o-- "0..*" Assignment
+  Timetable o-- "0..*" UnscheduledReason
+  UnscheduledReason --> "1" Session
+  Assignment --> "1" Session
+  Assignment --> "1" TimeSlot
+  Assignment --> "1" Room
+  Course ..> Session : creates
+  SpecialConstraint ..> Course : refers to by code
+  Session --> "0..1" Instructor
+  Instructor --> "0..*" TimeSlot : unavailable
+  Room --> "0..*" TimeSlot : unavailable
+```
 
 ## 4. Class Descriptions
 
-| Class | Responsibility (one sentence) | Key attributes | Key methods | Related classes |
-| :--- | :--- | :--- | :--- | :--- |
-| **`ConsoleUIController`** | Orchestrates the top-level CLI workflow, displaying interactive screens and directing coordinator commands to business components. | `scanner: Scanner`, `scheduler: Scheduler`, `exportManager: ExportManager` | `start()`, `displayMenu()`, `handleInput()`, `renderGrid()` | `Scheduler`, `ExportManager`, `Timetable` |
-| **`DataLoader`** | Coordinates the file parsing pipeline across external data formats, enforcing type checks and referential integrity. | `dataDirectory: Path`, `parsingErrors: List<String>` | `loadAll()`, `validateForeignKeys()`, `getWarnings()` | `Course`, `Instructor`, `Room`, `Constraint` |
-| **`Course`** | Represents an undergraduate departmental course specification and splits itself into concrete teaching blocks. | `courseCode: String`, `courseTitle: String`, `yearGroup: int`, `theoryHours: int`, `labHours: int`, `studentCount: int`, `instructor: Instructor` | `getSessions()`, `getTheoryHours()`, `getLabHours()`, `getYearGroup()` | `Instructor`, `Session`, `TheorySession`, `LabSession` |
-| **`Session`** | Serves as an abstract base model for an indivisible, continuous teaching unit (lecture block or laboratory session). | `sessionId: String`, `course: Course`, `durationHours: int`, `requiredType: RoomType` | `getSessionId()`, `getDurationHours()`, `getRequiredType()`, `getCourse()` | `Course`, `RoomType`, `Assignment` |
-| **`TheorySession`** | Specializes `Session` for theoretical classroom lectures (-T). | *(Inherited from `Session`)* | `isLaboratory(): boolean (returns false)` | `Session`, `Course` |
-| **`LabSession`** | Specializes `Session` for practical hands-on computer laboratory sessions (-L). | *(Inherited from `Session`)* | `isLaboratory(): boolean (returns true)` | `Session`, `Course` |
-| **`Instructor`** | Holds faculty identity, declared blackout unavailable times, and time-of-day teaching preferences. | `instructorId: String`, `fullName: String`, `unavailableSlots: List<TimeSlot>`, `preferredTimes: String` | `isAvailable(slot: TimeSlot): boolean`, `satisfiesPreference(slot: TimeSlot): boolean` | `TimeSlot`, `Course` |
-| **`Room`** | Represents a departmental physical educational facility (Classroom or Laboratory) with fixed seating and maintenance windows. | `roomId: String`, `building: String`, `capacity: int`, `roomType: RoomType`, `maintenanceSlots: List<TimeSlot>` | `isAvailable(slot: TimeSlot): boolean`, `canHost(session: Session): boolean` | `RoomType`, `TimeSlot`, `Session` |
-| **`TimeSlot`** | Defines an immutable atomic or multi-hour consecutive temporal period within the academic 5-day week. | `day: DayOfWeek`, `startHour: int`, `durationHours: int` | `overlapsWith(other: TimeSlot): boolean`, `getEndHour(): int`, `isWithinWorkingHours(): boolean` | `DayOfWeek`, `Assignment` |
-| **`Constraint`** | Represents special scheduling conditions read from `constraints.txt` (fixed time, specific room, lab before theory). | `courseCode: String`, `type: ConstraintType`, `value: String`, `priority: PriorityType` | `isMandatory(): boolean`, `getType(): ConstraintType`, `getValue(): String` | `Course`, `PriorityType` |
-| **`Scheduler`** | Executes the two-phase rule-based scheduling algorithm, controls manual updates, and manages unscheduled sessions. | `timetable: Timetable`, `checker: ConstraintChecker`, `courses: List<Course>`, `rooms: List<Room>` | `generateTimetable(): ScheduleResult`, `manuallyReassign(...)`, `getCandidateSlots(...)` | `Timetable`, `ConstraintChecker`, `Course`, `Room` |
-| **`ConstraintChecker`** | Aggregates all hard constraint (HC-01 - HC-09) and soft constraint (SC-01 - SC-04) rule evaluation routines. | `timetable: Timetable` | `validateAllHardConstraints(...)`, `evaluateSoftConstraints(...)` | `Timetable`, `Session`, `TimeSlot`, `Room` |
-| **`Timetable`** | Maintains active session assignments, monitors room/instructor/cohort bookings, and formats year-group timetable views. | `assignments: List<Assignment>`, `unscheduledSessions: List<Session>` | `addAssignment(...)`, `removeAssignment(...)`, `isInstructorBusy(...)`, `isRoomOccupied(...)` | `Assignment`, `Session`, `TimeSlot` |
-| **`Assignment`** | Immutable tuple binding a scheduled `Session` to a specific `TimeSlot` and physical `Room`. | `session: Session`, `slot: TimeSlot`, `room: Room` | `getSession()`, `getSlot()`, `getRoom()` | `Session`, `TimeSlot`, `Room` |
-| **`ClassroomRequestGenerator`** | Constructs formatted formal requisition letters for the Student Affairs Office for sessions lacking room capacity. | `scheduler: Scheduler` | `buildRequestDraft(session: Session): String`, `findSuggestedSlot(session: Session): TimeSlot` | `Session`, `TimeSlot`, `Course` |
-| **`ExportManager`** | Serializes schedules and audit summaries to disk in structured CSV and text format. | `outputDirectory: Path` | `exportYearGrids()`, `exportGlobalCSV()`, `saveSummaryReport()` | `Timetable`, `Assignment` |
-
----
+| Class | Responsibility | Key attributes | Key methods |
+|---|---|---|---|
+| `ConsoleUI` | Runs the menu loop and one handler per menu option. | `scanner`, `fileParser`, `scheduler`, `emailService`, `timetable`, lists of loaded data | `start()` |
+| `FileParser` | Reads the four input files and collects parsing warnings. | `parsingWarnings: List<String>` | `parseCourses()`, `parseInstructors()`, `parseRooms()`, `parseConstraints()`, `getParsingWarnings()` |
+| `Exporter` | Draws the weekly grid and writes text and CSV files. All methods are static. | None | `renderYearGrid()`, `exportYearTimetable()`, `exportCompleteTimetable()`, `exportSummary()` |
+| `Course` | Holds one course and splits it into sessions. | `courseCode`, `yearGroup`, `instructorId`, `theoryHours`, `labHours`, `studentCount` | `createSessions()` |
+| `Session` | One indivisible theory or laboratory block. | `sessionId`, `sessionType`, `durationHours`, `studentCount`, `instructor`, `yearGroup` | Getters |
+| `Instructor` | Holds an instructor's unavailable hours and preference. | `instructorId`, `fullName`, `unavailableSlots`, `preferredTimePreference` | `isAvailableAt()`, `addUnavailableSlot()` |
+| `Room` | Holds a room's capacity, type, and unavailable hours. | `roomId`, `building`, `capacity`, `roomType`, `unavailableSlots` | `isAvailableAt()`, `addUnavailableSlot()` |
+| `TimeSlot` | An immutable day, start hour, and duration. | `day`, `startHour`, `duration` | `overlapsWith()`, `isWithinWorkingHours()`, `getEndHour()` |
+| `SpecialConstraint` | One line of `constraints.txt`. | `courseCode`, `constraintType`, `value`, `isMandatory` | `isMandatory()` |
+| `Assignment` | Connects a session to a time slot and a room. | `session`, `timeSlot`, `room` | Getters |
+| `Timetable` | Holds the assignments, unscheduled sessions, and warnings. | `sessionAssignments`, `unscheduledSessions`, `warnings` | `addAssignment()`, `removeAssignment()`, `getAssignment()`, `getAssignmentsForYear()`, `clear()` |
+| `UnscheduledReason` | Records why a session was not placed. | `session`, `problemType`, `details` | Getters |
+| `Scheduler` | Runs the two-phase scheduling algorithm. | `constraintChecker` | `generateTimetable()`, `getConstraintChecker()` |
+| `ConstraintChecker` | Checks one session, slot, and room combination. | None | `validateHardConstraints()`, `checkSoftConstraints()` |
+| `EmailDraftService` | Suggests a free time and writes the request letter. | None | `generateClassroomRequestDraft()`, `saveDraftToFile()` |
 
 ## 5. Design Decisions
 
-| Question | Our decision | Why |
-| :--- | :--- | :--- |
-| **How is a course split into sessions (theory and laboratory blocks)?** | Courses are decomposed into two distinct child objects: a `TheorySession` (having duration equal to `theoryHours` and room requirement `Classroom`) and a `LabSession` (duration `labHours` and room requirement `Laboratory`). If `labHours == 0`, only a `TheorySession` is generated. | This enforces SRS Section 2.4.4 and Section 3.5: multi-hour teaching units are treated as atomic, indivisible continuous blocks rather than independent fragmented 1-hour slots. |
-| **How is a time slot represented (day, start hour, length)?** | As an immutable value object `TimeSlot` containing a `DayOfWeek` enum (MONDAY through FRIDAY), a `startHour` integer ($9 \le h \le 16$), and a `durationHours` integer ($1 \le d \le 4$). | Encapsulating time as a composite object with built-in boundary validation ($startHour + duration \le 17$) makes overlap detection (`overlapsWith`) straightforward and prevents off-by-one scheduling errors. |
-| **How is the timetable stored (per year group, per room, per instructor)?** | As a unified collection of `Assignment` objects inside `Timetable`, backed by indexed secondary lookup hash maps: `Map<DayOfWeek, Map<Integer, Assignment>>` per room, per instructor, and per student cohort (Year 1 to 4). | A unified master state guarantees consistency (avoiding out-of-sync multi-table states), while $O(1)$ indexed maps allow immediate collision checks across instructors, rooms, and student cohorts. |
-| **How are instructor and room availability stored?** | Stored within each `Instructor` and `Room` instance as a `List<TimeSlot>` representing blackout periods. For quick checks, a two-dimensional boolean matrix `boolean[5][8]` (5 days, 8 daily slots) is maintained. | Direct boolean indexing allows the constraint engine to verify whether a room or professor is free during all hours of a candidate block in $O(1)$ time without iterative scanning. |
-| **How are special requests represented and marked as mandatory or preferred?** | A dedicated `Constraint` model encapsulates `(courseCode, type, value, priority)`. The `priority` field is an enum with values `MANDATORY` or `PREFERRED`. | Allows the scheduler to partition constraints during Phase 1: `MANDATORY` items (HC-08 fixed times, HC-09 fixed rooms) are enforced as non-negotiable prerequisites, while `PREFERRED` items trigger warnings or score penalties. |
-| **How are hard constraints checked (one method per constraint, one checker class, ...)?** | Centralized inside a dedicated `ConstraintChecker` class that organizes evaluation into individual, private modular check methods (`checkHC01_InstructorConflict`, `checkHC02_RoomConflict`, etc.), called by a public coordinator method `validateAllHardConstraints()`. | Follows the Single Responsibility Principle (SRP). Keeping each constraint in an isolated method simplifies unit testing, pinpoint error diagnostics, and enables precise reporting for why a session was rejected. |
-| **How are input errors detected and reported?** | The `DataLoader` scans input files line-by-line inside defensive `try-catch` blocks. Syntactical errors (e.g., non-numeric hours) or unreferenced foreign keys log clear line-level warnings and skip the faulty row without crashing. | Fulfills FR-02, FR-09, and NFR-02 (fault-tolerant execution). The coordinator receives complete diagnostics in the console, while all valid data rows are safely loaded into memory. |
-| **Which collections (arrays, ArrayList, HashMap, ...) are used, and for what?** | `ArrayList` is used for ordered course and session lists; `HashMap` is used for entity lookups by string key (`Map<String, Course>`, `Map<String, Instructor>`); `EnumMap` and `HashSet` are used for fast time slot occupancy checks. | `ArrayList` preserves deterministic sequential processing order; `HashMap` guarantees instantaneous $O(1)$ relational lookups during foreign key validation and collision checking. |
-
----
+| Question | Decision | Reason |
+|---|---|---|
+| How is a course split into sessions? | `Course.createSessions()` creates one `Session` of type `THEORY` and one of type `LABORATORY`. A block with zero hours is not created. | The two types differ only in room type and code, so an enum is enough and subclasses are not needed. |
+| How is a time slot represented? | An immutable `TimeSlot` with a `DayOfWeekEnum`, a start hour, and a duration in hours. | A block is always consecutive, and overlap is one comparison. |
+| How is the timetable stored? | One `LinkedHashMap` in `Timetable`, from session ID to `Assignment`. Year views are filtered from it. | There is a single source of truth, and the order of placement is kept in lists and exports. |
+| How is availability stored? | `Instructor` and `Room` each keep an `ArrayList` of unavailable `TimeSlot` objects. | The same overlap method is used for availability and for conflicts. |
+| How are special requests represented? | `SpecialConstraint` stores the course code, type, value, and a mandatory flag. | New request types can be read without changing the file format. The scheduler does not yet use the flag (D-01). |
+| How are hard constraints checked? | One method, `ConstraintChecker.validateHardConstraints()`, checks the rules in a fixed order. It returns `null` if all pass, or a message starting with the constraint code. | Generation and manual modification share the same rules, and the user sees which rule failed. |
+| How are input errors handled? | `FileParser` skips an invalid line, records a warning with the line number, and continues. | One bad line does not prevent the use of the other data. Exceptions are listed as D-03 and D-04. |
+| Which collections are used? | `ArrayList` for loaded data and sessions, `HashMap` for lookup by ID or course code, `HashSet` for valid course codes, `LinkedHashMap` for assignments. | Lists keep file order, which makes the result deterministic; maps give direct lookup. |
+| How is text compared? | Upper- and lower-case conversion uses `Locale.ROOT`. | Results do not depend on the computer's language. Under Turkish settings the default conversion turns `Fri` into `FRİ`. |
 
 ## 6. Automatic Scheduling Algorithm
 
 ### 6.1 Strategy
-1. **In what order are sessions processed?**
-   Processing executes in a strict two-phase priority sequence:
-   - **Phase 1 (Fixed-Time Requests - HC-08):** All sessions constrained by mandatory fixed day/time requests are scheduled first.
-   - **Phase 2 (Flexible Sessions):** The remaining sessions are sorted using a heuristic: highest duration blocks first (3-hour blocks before 2-hour blocks), followed by larger enrollment sizes (Most Constrained First). Theory sessions are placed before laboratory sessions of the same course.
-2. **How are candidate time slots selected?**
-   The algorithm iterates deterministically through the academic week: Days: Monday (0) to Friday (4); Start Hours: 09:00 to $(17 - \text{durationHours})$. For each candidate starting slot, the system confirms that the continuous block fits entirely within working hours without crossing the 17:00 threshold (HC-04).
-3. **How are suitable rooms selected?**
-   Departmental rooms are filtered by `RoomType` matching the session classification (Classroom for `-T`, Laboratory for `-L`, HC-06) and capacity criteria ($\text{capacity} \ge \text{studentCount}$, HC-05). Eligible rooms are sorted in ascending order of capacity to preserve larger rooms for bigger classes (Best-Fit heuristic).
-4. **How are scheduling constraints checked?**
-   For every candidate `(Session, TimeSlot, Room)` tuple:
-   - `ConstraintChecker.validateAllHardConstraints()` verifies that:
-     1. The instructor is available and has no overlapping assignment (HC-01, HC-07).
-     2. The room is not occupied and not under maintenance (HC-02, HC-09).
-     3. The course's year group has no overlapping sessions (HC-03).
-     4. Room capacity and type are strictly satisfied (HC-05, HC-06).
-   - If all pass, `ConstraintChecker.evaluateSoftConstraints()` checks for instructor morning/afternoon preference matches (SC-02) and student gap minimization (SC-03).
-5. **How are conflicts handled, and which alternatives are tried in what order?**
-   When a collision occurs, the algorithm rejects that specific combination and systematically tries:
-   1. The next suitable room in the sorted room pool for the *same* time slot.
-   2. If all rooms are exhausted, the next consecutive time slot within the *same* day.
-   3. If the day is exhausted, moves to the next operational day.
-   Previous valid timetable assignments remain completely unaffected (no destructive backtracking).
-6. **When does the algorithm decide that a session cannot be assigned?**
-   A session is deemed unassignable only after the algorithm tests all permutations of operational days (Mon-Fri), valid time slots (09:00-17:00), and compatible departmental rooms without finding a single conflict-free tuple. It is moved to `unscheduledSessions` with a root-cause diagnostic:
-   - Tagged **`NO ROOM`** if viable time slots were open for instructor and cohort, but no departmental room satisfied capacity or type.
-   - Tagged **`CONSTRAINT CONFLICT`** if instructor availability, fixed-time rules, or cohort overlaps prevented assignment.
 
----
+The algorithm is a deterministic two-phase greedy heuristic.
+
+1. **Order of sessions.** Phase 1 places sessions with a fixed-time request, in file order. Phase 2 places the others: theory before laboratory, then longer sessions first, then larger enrollment first.
+2. **Candidate time slots.** A fixed-time session has only its requested slot. For other sessions the search goes from Monday to Friday and, within each day, from 09:00 to the last start hour that ends by 17:00.
+3. **Candidate rooms.** Rooms are tried in the order of `rooms.csv`. If the course has a specific-room request, only that room is tried.
+4. **Constraint check.** Each combination is passed to `ConstraintChecker.validateHardConstraints()`. In Phase 2, rooms of the wrong type or with too few seats are skipped first.
+5. **Conflicts.** After a failed check, the next room is tried in the same slot, then the next hour, then the next day. Earlier assignments are never moved.
+6. **Acceptance.** The first valid combination is recorded. `ConstraintChecker.checkSoftConstraints()` then adds any warnings.
+7. **Failure.** When no combination is left, the session is recorded as unscheduled. The type is `NO_ROOM` if no candidate room was suitable and at least one was rejected for capacity (or, in Phase 1, for type). Otherwise it is `CONSTRAINT`.
 
 ### 6.2 Flowchart
-The structural flowchart below visualizes the entire algorithm, matching the logic in SRS Section 4.3.2.
 
-```
-       [Start: Automated Scheduling]
-                    |
-                    v
-       [1. Load & Validate Input Datasets]
-                    |
-                    v
-       [2. Identify Fixed-Time Requests (Phase 1)]
-                    |
-                    v
-    +->[3. Select Next Session]
-    |               |
-    |         (All processed?) ----> YES ----> [10. Compile Metrics & Diagnostic Summary]
-    |               |                                              |
-    |              NO                                              v
-    |               v                               [11. Timetable Generation Complete]
-    |  [4. Search Available Candidate Slot]
-    |  (Mon-Fri, 09:00 - (17-duration))
-    |               |
-    |               v
-    |  [5. Search Suitable Room]
-    |  (Type Match & Capacity >= Enrollment)
-    |               |
-    |               v
-    |  <Valid Slot & Room Permutation Found?>
-    |         |                           |
-    |        YES                          NO (Exhausted all slots/rooms)
-    |         |                           |
-    |         v                           v
-    |  <6. Hard Constraints Pass?>       [Record in Unscheduled Registry]
-    |  (HC-01 through HC-09)              [Categorize: NO ROOM / CONFLICT]
-    |         |              |                     |
-    |        YES             NO                    |
-    |         |              |                     |
-    |         |        [7. Detect Conflict]        |
-    |         |        [8. Try Alternative Room]--+
-    |         |        [or Next Slot / Next Day]   |
-    |         v                                    |
-    |  <Soft Constraints Satisfied?>               |
-    |  (SC-01 through SC-04)                       |
-    |         |               |                    |
-    |        YES              NO                   |
-    |         |               |                    |
-    |         |         [Log SC Warning]           |
-    |         |               |                    |
-    |         +-------+-------+                    |
-    |                 |                            |
-    |                 v                            |
-    |  [9. Record Successful Assignment]           |
-    |  [Commit to Master Timetable Grid]           |
-    |                 |                            |
-    +-----------------+----------------------------+
+```mermaid
+flowchart TB
+  A(["Start"]) --> B["Clear timetable and expand courses into sessions"]
+  B --> C["Separate fixed-time and flexible sessions; sort flexible sessions"]
+  C --> D{"Session left?<br/>Fixed first, then flexible"}
+  D -- No --> Z["Show totals, unscheduled sessions, and warnings"] --> E(["End"])
+  D -- Yes --> F["Take next session and its first candidate slot and room"]
+  F --> G{"All hard constraints satisfied?"}
+  G -- Yes --> H["Record assignment"] --> I["Log soft-constraint warnings, if any"] --> D
+  G -- No --> J{"Another room, hour, or day to try?"}
+  J -- Yes --> K["Take next candidate"] --> G
+  J -- No --> L["Record as unscheduled: NO_ROOM or CONSTRAINT"] --> D
 ```
 
-- [x] 1. Loading input data
-- [x] 2. Identifying fixed-time sessions
-- [x] 3. Selecting an unscheduled session
-- [x] 4. Searching for an available time slot
-- [x] 5. Searching for a suitable room
-- [x] 6. Checking scheduling constraints
-- [x] 7. Detecting conflicts
-- [x] 8. Trying alternatives
-- [x] 9. Recording successful assignments
-- [x] 10. Reporting unscheduled sessions
-- [x] 11. Completing the timetable generation process
-
----
+For a fixed-time session only the room varies.
 
 ### 6.3 Pseudocode
 
-```java
-public ScheduleResult generateTimetable() {
-    timetable.clear();
-    List<Session> allSessions = extractSessionsFromCurriculum(this.courses);
-    
-    // Phase 1: Fixed-Time Allocations (HC-08)
-    List<Session> fixedSessions = filterFixedTimeSessions(allSessions);
-    for (Session session : fixedSessions) {
-        TimeSlot targetSlot = getFixedSlotRequest(session);
-        Room targetRoom = getFixedRoomRequest(session); // Optional fixed room
-        
-        if (targetRoom == null) {
-            targetRoom = findBestFitRoom(session, targetSlot);
-        }
-        
-        CheckResult result = constraintChecker.validateAllHardConstraints(session, targetSlot, targetRoom);
-        if (result.isPassed()) {
-            timetable.addAssignment(new Assignment(session, targetSlot, targetRoom));
-        } else {
-            timetable.markUnscheduled(session, ProblemType.CONSTRAINT_CONFLICT, result.getReason());
-        }
-    }
+This is a simplified form of `Scheduler.generateTimetable()`.
 
-    // Phase 2: Flexible Sessions (Heuristic: Longest & Largest First)
-    List<Session> flexibleSessions = getUnscheduledRemaining(allSessions);
-    flexibleSessions.sort(Comparator.comparingInt(Session::getDurationHours)
-                                    .thenComparingInt(s -> s.getCourse().getStudentCount())
-                                    .reversed());
+```text
+clear timetable
+sessions = theory and laboratory blocks of all courses
+fixed    = sessions whose course has a valid FixedTime request
+flexible = other sessions, sorted by theory first, duration desc, enrollment desc
 
-    for (Session session : flexibleSessions) {
-        boolean assigned = false;
-        
-        dayLoop:
-        for (DayOfWeek day : DayOfWeek.values()) {
-            for (int startHour = 9; startHour <= (17 - session.getDurationHours()); startHour++) {
-                TimeSlot candidateSlot = new TimeSlot(day, startHour, session.getDurationHours());
-                
-                // Get rooms matching room type and capacity >= students
-                List<Room> candidateRooms = getSuitableRoomsSortedByCapacity(session);
-                for (Room room : candidateRooms) {
-                    CheckResult hcCheck = constraintChecker.validateAllHardConstraints(session, candidateSlot, room);
-                    if (hcCheck.isPassed()) {
-                        List<String> warnings = constraintChecker.evaluateSoftConstraints(session, candidateSlot);
-                        timetable.addAssignment(new Assignment(session, candidateSlot, room));
-                        timetable.logWarnings(session, warnings);
-                        assigned = true;
-                        break dayLoop; // Successfully scheduled; move to next session
-                    }
-                }
-            }
-        }
-        
-        if (!assigned) {
-            ProblemType cause = determineRootCause(session);
-            timetable.markUnscheduled(session, cause.getType(), cause.getMessage());
-        }
-    }
-    
-    return timetable.compileResults();
-}
+for each session in fixed:                               // Phase 1
+    for each room (only the requested room, if any):
+        if validateHardConstraints(session, requestedSlot, room) passes:
+            record assignment; add soft-constraint warnings
+            continue with next session
+    record session as unscheduled with problem type and reason
+
+for each session in flexible:                            // Phase 2
+    for each day from Monday to Friday:
+        for each start hour from 9 to 17 - duration:
+            for each room (only the requested room, if any):
+                skip room if type is wrong or capacity is too small
+                if validateHardConstraints(session, slot, room) passes:
+                    record assignment; add soft-constraint warnings
+                    continue with next session
+    record session as unscheduled with problem type and reason
 ```
 
----
+### 6.4 Where Each Constraint Is Checked
 
-### 6.4 Where Each Hard Constraint Is Checked
-
-| ID | Constraint | Checked in (Class.method) | Code version |
-| :--- | :--- | :--- | :--- |
-| **HC-01** | Instructor conflict | `ConstraintChecker.checkHC01_InstructorConflict(Session, TimeSlot)` | Done in v1.0 |
-| **HC-02** | Room conflict | `ConstraintChecker.checkHC02_RoomConflict(Room, TimeSlot)` | Done in v1.0 |
-| **HC-03** | Year-group conflict | `ConstraintChecker.checkHC03_YearGroupConflict(Session, TimeSlot)` | Done in v1.0 |
-| **HC-04** | Working hours | `TimeSlot.isWithinWorkingHours()` | Done in v1.0 |
-| **HC-05** | Room capacity | `Room.canAccommodate(int studentCount)` | Done in v1.0 |
-| **HC-06** | Room type | `Room.matchesType(RoomType requiredType)` | Done in v1.0 |
-| **HC-07** | Instructor availability | `Instructor.isAvailable(TimeSlot)` | Done in v1.0 |
-| **HC-08** | Fixed-time requirements | `Scheduler.processFixedTimeSessions()` | Done in v1.0 |
-| **HC-09** | Room availability | `Room.isAvailable(TimeSlot)` | Done in v1.0 |
-
----
+| ID | Constraint | Checked in |
+|---|---|---|
+| HC-01 | Instructor conflict | `ConstraintChecker.validateHardConstraints()`, using `TimeSlot.overlapsWith()` |
+| HC-02 | Room conflict | `ConstraintChecker.validateHardConstraints()`, using `TimeSlot.overlapsWith()` |
+| HC-03 | Year-group conflict | `ConstraintChecker.validateHardConstraints()`, using `TimeSlot.overlapsWith()` |
+| HC-04 | Working hours | `ConstraintChecker.validateHardConstraints()`, using `TimeSlot.isWithinWorkingHours()` |
+| HC-05 | Room capacity | `ConstraintChecker.validateHardConstraints()`; also filtered in Phase 2 |
+| HC-06 | Room type | `ConstraintChecker.validateHardConstraints()`; also filtered in Phase 2 |
+| HC-07 | Instructor availability | `ConstraintChecker.validateHardConstraints()`, using `Instructor.isAvailableAt()` |
+| HC-08 | Fixed requirements | `Scheduler.generateTimetable()`: only the requested slot and room are tried |
+| HC-09 | Room availability | `ConstraintChecker.validateHardConstraints()`, using `Room.isAvailableAt()` |
+| SC-01 to SC-03 | Preferences | `ConstraintChecker.checkSoftConstraints()` |
+| SC-04 | Consecutive hours | Guaranteed by `TimeSlot`: one start hour and one duration |
 
 ### 6.5 Known Limitations
-- **Greedy Placement Horizon:** Because the algorithm uses a deterministic rule-based greedy approach without backtracking (as bounded by SRS 2.4.3), an assignment made early in Phase 2 may consume a room or slot that causes a later session to fail, even if a globally optimal schedule exists.
-- **Independent Cohort Assumption:** Multi-year enrollments (e.g., irregular students repeating courses from different years) are outside the model scope; conflict checks are strictly partitioned by designated student year group (1 to 4).
 
----
+- **No backtracking.** An early assignment can take a slot or room that a later session needs, so a session may stay unscheduled even though a complete timetable exists.
+- **No optimization.** The earliest valid slot is used. Warnings are not minimized and sessions are not spread across the week.
+- **Requests.** Preferred requests are treated as mandatory during generation, and manual modification does not check fixed-time or specific-room requests (D-01). A request applies to both blocks of a course (D-02).
+- **Gap warnings.** A session of 3 to 5 hours produces a false SC-03 warning, because it is compared with itself (D-07).
+- **Room maintenance.** `Room` supports unavailable hours, but `rooms.csv` has no field for them (D-06).
+- **Year groups.** Students who take courses from more than one year are not modeled.
 
 ## 7. Conflict Detection and Handling
 
-| Problem | Detected in (Class.method) | What the algorithm does | What the user sees |
-| :--- | :--- | :--- | :--- |
-| **Instructor or room already busy in the slot** | `ConstraintChecker.checkHC01_InstructorConflict`<br>`ConstraintChecker.checkHC02_RoomConflict` | Rejects candidate tuple; iterates to the next room or advances starting hour. | During generation: internal loop iteration. During manual edit: displays `[X] HC-01/HC-02 Conflict: <Resource> is already used by <Session>` and keeps original assignment. |
-| **Year-group overlap** | `ConstraintChecker.checkHC03_YearGroupConflict` | Rejects time slot; advances slot to avoid cohort collision. | During manual edit: displays `[X] HC-03 Year-group conflict: Cohort Year <N> already has <Session> scheduled` and keeps original state. |
-| **No room with enough capacity or the right type** | `ConstraintChecker.checkHC05_RoomCapacity`<br>`ConstraintChecker.checkHC06_RoomType` | Bypasses incompatible rooms. If no departmental facility fits, marks session as unassigned. | Unscheduled summary lists: `Problem Type: NO ROOM`, `Reason: No laboratory with capacity >= <N>`. |
-| **Fixed-time request violates a hard constraint** | `Scheduler.processFixedTimeSessions` | Flags failure immediately; leaves session unscheduled. | Prints `[FAIL] <Session> Fixed time <Slot> violates <HC-ID>: <Reason>` (e.g., instructor unavailable). |
-| **Soft-constraint violation** | `ConstraintChecker.evaluateSoftConstraints` | Accepts the slot assignment; records a descriptive warning entry in the audit log. | Prints `[WARN] <Session> SC-02: Instructor prefers morning hours; placed at 13:00`. On manual edit: displays confirmation prompt `Apply change anyway? (y/n)`. |
+| Problem | During generation | During manual modification |
+|---|---|---|
+| Instructor, room, or year group is busy (HC-01, HC-02, HC-03) | The next room, hour, or day is tried. | The change is rejected and the current assignment is kept. |
+| Instructor or room is unavailable (HC-07, HC-09) | The next room, hour, or day is tried. | The change is rejected. |
+| Room is too small or of the wrong type (HC-05, HC-06) | The room is skipped. If no room fits, the session is reported as unscheduled. | The change is rejected. |
+| Fixed time cannot be used (HC-08) | No other time is tried; the session is reported as unscheduled. | Not checked (D-01). |
+| Soft constraint is broken | The assignment is accepted and a warning is recorded. | The warning is shown before the user confirms. |
 
----
+Messages from the sample data:
+
+```text
+[FAIL] SENG305-T    CONSTRAINT: HC-07: Instructor Dr. Sahin is unavailable
+                    during Friday 09:00-12:00
+[FAIL] SENG101-T    NO_ROOM: HC-05: no classroom with capacity >= 70
+[WARN] SC-02: SENG301-T placed at 13:00; Dr. Aksoy prefers morning hours.
+[X] Hard constraint violated: HC-03: Year-Group conflict (Year 2 already has
+    SENG201-T scheduled at Monday 09:00-12:00).
+```
 
 ## 8. User Interface Design
 
-| Menu option | What it does | Requirement IDs | Class.method called |
-| :--- | :--- | :--- | :--- |
-| **`1. Load input data`** | Ingests CSV and TXT files from `./data/`, parses courses, rooms, instructors, and constraints, reporting parsing warnings. | `FR-01`, `FR-02`, `NFR-02` | `DataLoader.loadAll()`, `ConsoleUIController.displayLoadSummary()` |
-| **`2. Generate timetable automatically`** | Triggers the two-phase scheduling algorithm, evaluates constraints, assigns blocks, and prints summary metrics. | `FR-03`, `HC-01` to `HC-09`, `SC-01` to `SC-04` | `Scheduler.generateTimetable()`, `ConsoleUIController.printGenerationMetrics()` |
-| **`3. View timetable by year group`** | Prompts for year group (1-4) and renders an 8x5 ASCII schedule grid with assigned rooms and course labels. | `FR-04`, `NFR-03` | `Timetable.getWeeklyGrid(year)`, `ConsoleUIController.renderGrid()` |
-| **`4. View all scheduled sessions`** | Outputs department-wide tabular list of every committed session with time, room, instructor, and cohort details. | `FR-05` | `Timetable.getAllAssignments()`, `ConsoleUIController.printTable()` |
-| **`5. View unscheduled sessions and warnings`** | Displays detailed diagnostics for failed sessions (categorized by NO ROOM vs CONSTRAINT) and soft constraint warnings. | `FR-05`, `NFR-03` | `Timetable.getUnscheduledReport()`, `ConsoleUIController.printDiagnostics()` |
-| **`6. Modify / remove an assignment`** | Interactively reassigns a session to a new slot/room with real-time hard-constraint checks and soft-constraint prompts. | `FR-06`, `HC-01` to `HC-09` | `Scheduler.manuallyReassign(...)`, `ConsoleUIController.promptManualEdit()` |
-| **`7. Generate classroom request email`** | Selects an unassigned session tagged `NO ROOM`, computes a conflict-free recommended time slot, and formats an official requisition draft. | `FR-07` | `ClassroomRequestGenerator.buildRequestDraft(...)`, `ConsoleUIController.saveEmailPrompt()` |
-| **`8. Save timetable to file`** | Exports full schedule grids to text files and complete records to CSV spreadsheets in `./output/`. | `FR-08` | `ExportManager.exportAll(...)`, `ConsoleUIController.printSaveConfirmation()` |
-| **`0. Exit`** | Gracefully closes streams, displays farewell message, and terminates JVM process. | `FR-09` | `ConsoleUIController.terminate()` |
+`ConsoleUI.start()` shows the menu and calls one private handler for each option.
 
----
+| Menu option | Handler in `ConsoleUI` | Main call | Requirements |
+|---|---|---|---|
+| 1. Load input data | `handleLoadData()` | `FileParser` parse methods | FR-01, FR-02 |
+| 2. Generate timetable automatically | `handleGenerateTimetable()` | `Scheduler.generateTimetable()` | FR-03 |
+| 3. View timetable by year group | `handleViewYearTimetable()` | `Exporter.renderYearGrid()` | FR-04 |
+| 4. View all scheduled sessions | `handleViewAllScheduled()` | `Timetable.getAllAssignments()` | FR-05 |
+| 5. View unscheduled sessions and warnings | `handleViewUnscheduledAndWarnings()` | `Timetable.getUnscheduledSessions()`, `Timetable.getWarnings()` | FR-05 |
+| 6. Modify / remove an assignment | `handleManualModification()` | `ConstraintChecker.validateHardConstraints()` | FR-06 |
+| 7. Generate classroom request email | `handleClassroomRequestEmail()` | `EmailDraftService.generateClassroomRequestDraft()` | FR-07 |
+| 8. Save timetable to file | `handleSaveTimetable()` | `Exporter` export methods | FR-08 |
+| 0. Exit | `start()` | Ends the menu loop | FR-09 |
+
+Option 6 moves a scheduled session. Removing a session is not implemented (D-05).
 
 ## 9. Requirements Traceability
 
-| Requirement | Implemented in (Class.method) | Test case(s) | Status |
-| :--- | :--- | :--- | :--- |
-| **FR-01** (File Parsing) | `CourseCSVParser.parse()`, `InstructorTextParser.parse()`, `RoomCSVParser.parse()` | `TC-01: Verify parsing of valid CSV/TXT files` | Implemented |
-| **FR-02** (Validation) | `DataLoader.validateDataTypes()`, `DataLoader.validateForeignKeys()` | `TC-02: Corrupt row and missing foreign key skipping` | Implemented |
-| **FR-03** (Auto Scheduling) | `Scheduler.generateTimetable()` | `TC-03: Full curriculum conflict-free assignment run` | Implemented |
-| **FR-04** (Year Grid View) | `Timetable.getWeeklyGrid(int year)` | `TC-04: Validate 5-day by 8-hour ASCII grid output` | Implemented |
-| **FR-05** (Global & Diagnostics)| `Timetable.getAllAssignments()`, `Timetable.getUnscheduledReport()` | `TC-05: Check summary metrics and warning outputs` | Implemented |
-| **FR-06** (Manual Modify) | `Scheduler.manuallyReassign(...)`, `ConstraintChecker.validateAllHardConstraints(...)` | `TC-06: Attempt colliding manual move and verify rejection` | Implemented |
-| **FR-07** (Email Generator) | `ClassroomRequestGenerator.buildRequestDraft(...)` | `TC-07: Format email text with conflict-free slot` | Implemented |
-| **FR-08** (Persistence) | `ExportManager.exportYearGrids()`, `ExportManager.exportGlobalCSV()` | `TC-08: Check generated files in output/ directory` | Implemented |
-| **FR-09** (Error Interception)| `ConsoleUIController.handleInput()`, `DataLoader.safeRead()` | `TC-09: Provide non-numeric input to menu options` | Implemented |
-| **HC-01** (Instructor Overlap)| `ConstraintChecker.checkHC01_InstructorConflict()` | `TC-HC01: Assign 2 courses to same instructor at 10:00` | Tested |
-| **HC-02** (Room Collision) | `ConstraintChecker.checkHC02_RoomConflict()` | `TC-HC02: Assign 2 courses to Room A101 at same time` | Tested |
-| **HC-03** (Cohort Overlap) | `ConstraintChecker.checkHC03_YearGroupConflict()` | `TC-HC03: Assign 2 Year 2 courses concurrently` | Tested |
-| **HC-04** (Working Hours) | `TimeSlot.isWithinWorkingHours()` | `TC-HC04: Block spanning beyond 17:00 boundary` | Tested |
-| **HC-05** (Room Capacity) | `Room.canAccommodate(int count)` | `TC-HC05: Place 70 students into 60-capacity room` | Tested |
-| **HC-06** (Room Type Match) | `Room.matchesType(RoomType type)` | `TC-HC06: Schedule Lab session into Lecture Classroom` | Tested |
-| **HC-07** (Inst. Available) | `Instructor.isAvailable(TimeSlot slot)` | `TC-HC07: Schedule session during instructor day-off` | Tested |
-| **HC-08** (Fixed Requests) | `Scheduler.processFixedTimeSessions()` | `TC-HC08: Mandatory request assigned before general pool`| Tested |
-| **HC-09** (Room Available) | `Room.isAvailable(TimeSlot slot)` | `TC-HC09: Assign room during declared maintenance hour` | Tested |
+Tests T1–T18 are in `tests/TimetableTestSuite.java` and are described in `docs/testing/test-results.md`. All 18 pass. "Console run" means the menu option was used with the sample data; "Review" means the code was read but there is no dedicated test.
 
----
+| Requirement | Implemented in | Verified by | Status |
+|---|---|---|---|
+| FR-01 | `FileParser` | Console run | Met |
+| FR-02 | `FileParser` | T15, T16, console run, review | Partly met: D-03, D-04 |
+| FR-03 | `Scheduler.generateTimetable()` | T10, T11, T17, T18, console run | Partly met: D-02 |
+| FR-04 | `Exporter.renderYearGrid()` | Console run | Met |
+| FR-05 | `ConsoleUI`, `Timetable` | Console run | Met |
+| FR-06 | `ConsoleUI`, `ConstraintChecker` | T9, console run | Partly met: D-01, D-05 |
+| FR-07 | `EmailDraftService` | Console run | Met |
+| FR-08 | `Exporter` | T13, console run | Met |
+| FR-09 | `ConsoleUI`, `FileParser` | Console run with invalid inputs | Met |
+| HC-01 | `ConstraintChecker` | T7 | Met |
+| HC-02 | `ConstraintChecker` | T1, T2, T6 | Met |
+| HC-03 | `ConstraintChecker` | T8 | Met |
+| HC-04 | `ConstraintChecker`, `TimeSlot` | T3 | Met |
+| HC-05 | `ConstraintChecker` | T4 | Met |
+| HC-06 | `ConstraintChecker` | T5 | Met |
+| HC-07 | `ConstraintChecker`, `Instructor` | T16, T17 | Met |
+| HC-08 | `Scheduler` | T10, T14 | Partly met: D-01 |
+| HC-09 | `ConstraintChecker`, `Room` | Review | Partly met: D-06 |
+| SC-01 | `ConstraintChecker` | Review | Met |
+| SC-02 | `ConstraintChecker` | T12 | Met |
+| SC-03 | `ConstraintChecker` | Console run | Partly met: D-07 |
+| SC-04 | `TimeSlot` | Review | Met by design |
+
+The verification of NFR-01 to NFR-05 is given in SRS Section 5.1.
 
 ## 10. Changes from the Previous Version
 
-| Element | Change | Reason |
-| :--- | :--- | :--- |
-| **All sections** | Initial baseline architecture defined (v1.0). | Derived and formalized directly from SRS v1.0 specifications. |
-
----
+| Section | Change | Reason |
+|---|---|---|
+| 2, 3, 4 | Classes and diagrams replaced with those in the code. For example, `FileParser` replaces the planned loader and four parsers, and `Session` with `SessionType` replaces the planned theory and laboratory subclasses. | The implementation needed fewer classes than planned. |
+| 5 | Planned lookup matrices, secondary maps, and one method per constraint removed; text comparison added. | Not used in the implementation; department data is small enough for simple lists. |
+| 6.1, 6.3 | Rooms are tried in file order, not from smallest to largest. Theory-first ordering added. | Matches the implemented algorithm. |
+| 6.1 | Rule for choosing `NO_ROOM` or `CONSTRAINT` stated. | The classification was corrected in the final code. |
+| 6.5 | Limitations extended. | Found during final testing. |
+| 7, 8 | Messages, handlers, and method names updated. | Matches the implemented interface. |
+| 9 | Planned test cases replaced with the actual tests T1–T18; HC-09 is no longer listed as tested. | Traceability must refer to existing tests. |
 
 ## AI-Use Declaration
 
-| Tool | Used for | How we checked the result |
-| :--- | :--- | :--- |
-| **Gemini / LLM Assistant** | Structuring the design document to align strictly with the SDD template and synthesizing class method specifications from the SRS models. | Verified all class attributes, methods, constraint checker mappings, and flowchart steps against the SRS v1.0 document; confirmed every hard and soft constraint ID matches across both documents. |
+| Version | Tool | Used for | How the result was checked |
+|---|---|---|---|
+| 1.0 | Gemini / LLM assistant | Structuring the document according to the SDD template and drafting class and method descriptions from the SRS. | Compared with SRS 1.0. |
+| 2.0 | LLM assistant | Updating the document to match the source code. | Class and method names were compared with the source code, and the test suite was run. |

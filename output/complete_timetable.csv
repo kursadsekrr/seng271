@@ -2,6 +2,5 @@ CourseCode,SessionType,YearGroup,Day,StartTime,EndTime,Room,Instructor
 SENG301,T,3,Wednesday,13:00,16:00,A101,Dr. Aksoy
 SENG201,T,2,Monday,09:00,12:00,A101,Dr. Demir
 SENG203,T,2,Monday,12:00,15:00,A101,Dr. Kaya
-SENG305,T,3,Monday,09:00,12:00,A102,Dr. Sahin
 SENG203,L,2,Monday,15:00,17:00,B202,Dr. Kaya
 SENG401,L,4,Tuesday,15:00,17:00,B202,Dr. Aksoy

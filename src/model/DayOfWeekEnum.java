@@ -1,5 +1,7 @@
 package model;
 
+import java.util.Locale;
+
 public enum DayOfWeekEnum {
     MONDAY("Monday"),
     TUESDAY("Tuesday"),
@@ -19,7 +21,7 @@ public enum DayOfWeekEnum {
 
     public static DayOfWeekEnum fromString(String text) {
         if (text == null) return null;
-        String cleaned = text.trim().toUpperCase();
+        String cleaned = text.trim().toUpperCase(Locale.ROOT);
         for (DayOfWeekEnum d : DayOfWeekEnum.values()) {
             if (d.name().equalsIgnoreCase(cleaned) || d.displayName.equalsIgnoreCase(cleaned) ||
                 (cleaned.startsWith("MON") && d == MONDAY) ||
