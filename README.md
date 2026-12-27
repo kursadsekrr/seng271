@@ -102,3 +102,12 @@ output/                 Generated timetables, diagnostic logs, and draft letters
 ## Documents
 - SRS: `docs/requirements/`
 - SDD: `docs/design/`
+
+## Tests
+Run the dependency-free Java test harness from the repository root:
+
+```powershell
+.\run-tests.ps1
+```
+
+The scenarios and their requirement traceability are listed in `docs/testing/test-results.md`.
